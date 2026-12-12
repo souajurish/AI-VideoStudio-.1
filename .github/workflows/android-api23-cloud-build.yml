@@ -35,8 +35,8 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-    -      name: Build debug APK
-           run: gradle --no-daemon assembleDebug
+          - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
 
       - name: Check APK exists
         run: test -f app/build/outputs/apk/debug/app-debug.apk
