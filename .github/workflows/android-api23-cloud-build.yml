@@ -1,13 +1,20 @@
+
 name: Android API 23 Cloud Build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build and Test Android App
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Check out project
@@ -25,25 +32,43 @@ jobs:
           gradle-version: "8.7"
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
+          set -e
+
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager was not found"
+
+          if [ ! -d "$SDK_ROOT/cmdline-tools" ]; then
+            echo "Android SDK command-line tools directory not found."
             exit 1
           fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-  
-          - name: Build debug APK
-            run: gradle --no-daemon assembleDebug
-        
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found."
+            exit 1
+          fi
+
+          echo "Using SDK manager: $SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
 
       - name: Check APK exists
-        run: test -f app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          echo "Debug APK created successfully."
 
       - name: Test on Android API 23 emulator
         uses: reactivecircus/android-emulator-runner@v2
